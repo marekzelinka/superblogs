@@ -1,44 +1,33 @@
-from typing import TypedDict
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from schemas import PostCreate, PostPublic
+from database import create_db_and_tables
+from deps import SessionDep
+from models import Post, User
+from schemas import PostCreate, PostPublic, UserCreate, UserPublic, UserPublicWithPosts
 
 templates = Jinja2Templates(directory="templates")
 
 
-class Post(TypedDict):
-    id: int
-    author: str
-    title: str
-    content: str
-    date_posted: str
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    create_db_and_tables()
+    yield
 
 
-posts: list[Post] = [
-    {
-        "id": 1,
-        "author": "Corey Schafer",
-        "title": "FastAPI is Awesome",
-        "content": "This framework is really easy to use and super fast.",
-        "date_posted": "April 20, 2026",
-    },
-    {
-        "id": 2,
-        "author": "Jane Doe",
-        "title": "Python is Great for Web Development",
-        "content": "Python is great for web development with FastAPI",
-        "date_posted": "April 22, 2026",
-    },
-]
+app = FastAPI(lifespan=lifespan)
 
-
-app = FastAPI()
+app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/media", StaticFiles(directory="media"), name="media")
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -60,7 +49,7 @@ def general_http_exception_handler(
         "error.jinja",
         context={
             "status_code": exception.status_code,
-            "title": exception.status_code,
+            "page_title": exception.status_code,
             "message": message,
         },
         status_code=exception.status_code,
@@ -82,36 +71,69 @@ def validation_exception_handler(
         "error.jinja",
         context={
             "status_code": status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "title": status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "page_title": status.HTTP_422_UNPROCESSABLE_CONTENT,
             "message": "Invalid request. Please check your input and try again.",
         },
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
     )
 
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
-
-
 @app.get("/", include_in_schema=False, name="home")
 @app.get("/posts", include_in_schema=False, name="posts")
-def home_page(request: Request) -> HTMLResponse:
+def home_page(
+    *,
+    request: Request,
+    session: SessionDep,
+) -> HTMLResponse:
+    result = session.execute(select(Post))
+    posts = result.scalars().all()
+
     return templates.TemplateResponse(
-        request, "home.jinja", context={"title": "Postts", "posts": posts}
+        request, "home.jinja", context={"page_title": "Postts", "posts": posts}
     )
 
 
 @app.get("/posts/{post_id}", include_in_schema=False)
-def post_page(request: Request, post_id: int) -> HTMLResponse:
-    for post in posts:
-        if post.get("id") == post_id:
-            title = post["title"][:50]
-            return templates.TemplateResponse(
-                request,
-                "post.jinja",
-                context={"title": title, "post": post},
-            )
+def post_page(*, request: Request, session: SessionDep, post_id: int) -> HTMLResponse:
+    result = session.execute(select(Post).where(Post.id == post_id))
+    post = result.scalars().first()
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
 
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+    title = post.title[:50]
+
+    return templates.TemplateResponse(
+        request,
+        "post.jinja",
+        context={"page_title": title, "post": post},
+    )
+
+
+@app.get("/users/{user_id}/posts", include_in_schema=False)
+def user_posts_page(
+    *, request: Request, session: SessionDep, user_id: int
+) -> HTMLResponse:
+    result = session.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    result = session.execute(select(Post).where(Post.user_id == user_id))
+    posts = result.scalars().all()
+
+    return templates.TemplateResponse(
+        request,
+        "user_posts.jinja",
+        context={
+            "page_title": f"{user.username}'s Posts",
+            "user": user,
+            "posts": posts,
+        },
+    )
 
 
 """===============
@@ -119,28 +141,79 @@ def post_page(request: Request, post_id: int) -> HTMLResponse:
 =================="""
 
 
+@app.post("/api/users", status_code=status.HTTP_201_CREATED, response_model=UserPublic)
+def create_user(*, session: SessionDep, user: UserCreate) -> User:
+    result = session.execute(select(User).where(User.username == user.username))
+    existing_user = result.scalars().first()
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Username already exists"
+        )
+
+    result = session.execute(select(User).where(User.email == user.email))
+    existing_user_email = result.scalars().first()
+    if existing_user_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Email already exists"
+        )
+
+    new_user = User(**user.model_dump())
+    session.add(new_user)
+    session.commit()
+    session.refresh(new_user)
+
+    return new_user
+
+
+@app.get("/api/users/{user_id}", response_model=UserPublic)
+def read_user(*, session: SessionDep, user_id: int) -> User:
+    result = session.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    return user
+
+
+@app.get("/api/users/{user_id}/posts", response_model=UserPublicWithPosts)
+def read_user_posts(*, session: SessionDep, user_id: int) -> User:
+    result = session.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    return user
+
+
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED, response_model=PostPublic)
-def create_post(post: PostCreate) -> Post:
-    new_id = max(post["id"] for post in posts) + 1 if posts else 1
-    new_post: Post = {
-        "id": new_id,
-        "author": post.author,
-        "title": post.title,
-        "content": post.content,
-        "date_posted": "April 23, 2025",
-    }
-    posts.append(new_post)
+def create_post(*, session: SessionDep, post: PostCreate) -> Post:
+    new_post = Post(**post.model_dump(), date_posted=datetime.now(tz=UTC))
+    session.add(new_post)
+    session.commit()
+    session.refresh(new_post)
+
     return new_post
 
 
 @app.get("/api/posts", response_model=list[PostPublic])
-def read_posts() -> list[Post]:
+def read_posts(*, session: SessionDep) -> Sequence[Post]:
+    result = session.execute(select(Post))
+    posts = result.scalars().all()
+
     return posts
 
 
 @app.get("/api/posts/{post_id}", response_model=PostPublic)
-def read_post(post_id: int) -> Post:
-    for post in posts:
-        if post.get("id") == post_id:
-            return post
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+def read_post(*, session: SessionDep, post_id: int) -> Post:
+    result = session.execute(select(Post).where(Post.id == post_id))
+    post = result.scalars().first()
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
+
+    return post

@@ -8,3 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+# App specific
+blog.db
+blog.db-journal
