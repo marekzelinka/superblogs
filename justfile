@@ -12,3 +12,7 @@ lint:
 
 format:
     uv run ruff format
+
+format-templates:
+    uvx djlint ./templates/*.jinja --reformat --quiet \
+        --profile=jinja --format-css --format-js
