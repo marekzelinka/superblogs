@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
-from database import SessionLocal
+from db.session import SessionLocal
 
 
 def get_session() -> Generator[Session]:

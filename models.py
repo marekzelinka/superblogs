@@ -1,44 +1,50 @@
-from datetime import UTC, datetime
-from functools import partial
+from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-from database import Base
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
-class User(Base):
-    __tablename__ = "users"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    username: Mapped[str] = mapped_column(
-        String(length=50), nullable=False, unique=True
-    )
-    email: Mapped[str] = mapped_column(String(length=120), nullable=False, unique=True)
-    image_file: Mapped[str | None] = mapped_column(
-        String(200), default=None, nullable=True
-    )
-
-    posts: Mapped[list[Post]] = relationship(back_populates="author")
-
-    @property
-    def image_path(self) -> str:
-        if self.image_file:
-            return f"/media/profile_pics/{self.image_file}"
-        return "/static/profile_pics/default.jpg"
+class UserBase(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    email: EmailStr = Field(max_length=120)
 
 
-class Post(Base):
-    __tablename__ = "posts"
+class UserCreate(UserBase):
+    pass
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    title: Mapped[str] = mapped_column(String(length=100), nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id"), nullable=False, index=True
-    )
-    date_posted: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=partial(datetime.now, tz=UTC)
-    )
 
-    author: Mapped[User] = relationship(back_populates="posts")
+class UserPublic(UserBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    image_file: str | None
+    image_path: str
+
+
+class UserPublicWithPosts(UserPublic):
+    posts: list[PostPublic]
+
+
+class PostBase(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    content: str = Field(min_length=1)
+
+
+class PostCreate(PostBase):
+    user_id: int
+
+
+class PostPublic(PostBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    date_posted: datetime
+
+
+class PostPublicWithAuthor(PostPublic):
+    author: UserPublic
+
+
+class PostUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+    content: str | None = Field(default=None, min_length=1)

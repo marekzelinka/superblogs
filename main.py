@@ -10,10 +10,18 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from database import create_db_and_tables
+from db.schema import Post, User
+from db.session import create_db_and_tables
 from deps import SessionDep
-from models import Post, User
-from schemas import PostCreate, PostPublic, UserCreate, UserPublic, UserPublicWithPosts
+from models import (
+    PostCreate,
+    PostPublic,
+    PostPublicWithAuthor,
+    PostUpdate,
+    UserCreate,
+    UserPublic,
+    UserPublicWithPosts,
+)
 
 templates = Jinja2Templates(directory="templates")
 
@@ -141,7 +149,12 @@ def user_posts_page(
 =================="""
 
 
-@app.post("/api/users", status_code=status.HTTP_201_CREATED, response_model=UserPublic)
+@app.post(
+    "/api/users",
+    tags=["users"],
+    status_code=status.HTTP_201_CREATED,
+    response_model=UserPublic,
+)
 def create_user(*, session: SessionDep, user: UserCreate) -> User:
     result = session.execute(select(User).where(User.username == user.username))
     existing_user = result.scalars().first()
@@ -157,16 +170,15 @@ def create_user(*, session: SessionDep, user: UserCreate) -> User:
             status_code=status.HTTP_400_BAD_REQUEST, detail="Email already exists"
         )
 
-    new_user = User(**user.model_dump())
-
-    session.add(new_user)
+    db_user = User(**user.model_dump())
+    session.add(db_user)
     session.commit()
-    session.refresh(new_user)
+    session.refresh(db_user)
 
-    return new_user
+    return db_user
 
 
-@app.get("/api/users/{user_id}", response_model=UserPublic)
+@app.get("/api/users/{user_id}", tags=["users"], response_model=UserPublic)
 def read_user(*, session: SessionDep, user_id: int) -> User:
     result = session.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
@@ -178,7 +190,9 @@ def read_user(*, session: SessionDep, user_id: int) -> User:
     return user
 
 
-@app.get("/api/users/{user_id}/posts", response_model=UserPublicWithPosts)
+@app.get(
+    "/api/users/{user_id}/posts", tags=["users"], response_model=UserPublicWithPosts
+)
 def read_user_posts(*, session: SessionDep, user_id: int) -> User:
     result = session.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
@@ -190,18 +204,22 @@ def read_user_posts(*, session: SessionDep, user_id: int) -> User:
     return user
 
 
-@app.post("/api/posts", status_code=status.HTTP_201_CREATED, response_model=PostPublic)
+@app.post(
+    "/api/posts",
+    tags=["posts"],
+    status_code=status.HTTP_201_CREATED,
+    response_model=PostPublic,
+)
 def create_post(*, session: SessionDep, post: PostCreate) -> Post:
-    new_post = Post(**post.model_dump(), date_posted=datetime.now(tz=UTC))
-
-    session.add(new_post)
+    db_post = Post(**post.model_dump(), date_posted=datetime.now(tz=UTC))
+    session.add(db_post)
     session.commit()
-    session.refresh(new_post)
+    session.refresh(db_post)
 
-    return new_post
+    return db_post
 
 
-@app.get("/api/posts", response_model=list[PostPublic])
+@app.get("/api/posts", tags=["posts"], response_model=list[PostPublic])
 def read_posts(*, session: SessionDep) -> Sequence[Post]:
     result = session.execute(select(Post))
     posts = result.scalars().all()
@@ -209,7 +227,7 @@ def read_posts(*, session: SessionDep) -> Sequence[Post]:
     return posts
 
 
-@app.get("/api/posts/{post_id}", response_model=PostPublic)
+@app.get("/api/posts/{post_id}", tags=["posts"], response_model=PostPublicWithAuthor)
 def read_post(*, session: SessionDep, post_id: int) -> Post:
     result = session.execute(select(Post).where(Post.id == post_id))
     post = result.scalars().first()
@@ -219,3 +237,71 @@ def read_post(*, session: SessionDep, post_id: int) -> Post:
         )
 
     return post
+
+
+@app.put("/api/posts/{post_id}", tags=["posts"], response_model=PostPublic)
+def update_full_post(*, session: SessionDep, post_id: int, post: PostCreate) -> Post:
+    result = session.execute(select(Post).where(Post.id == post_id))
+    db_post = result.scalars().first()
+    if not db_post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
+
+    if post.user_id != db_post.user_id:
+        result = session.execute(select(User).where(User.id == post.user_id))
+        user = result.scalars().first()
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+            )
+
+    db_post.title = post.title
+    db_post.content = post.content
+    db_post.user_id = post.user_id
+
+    session.commit()
+    session.refresh(db_post)
+
+    return db_post
+
+
+@app.patch("/api/posts/{post_id}", tags=["posts"], response_model=PostPublic)
+def update_post(*, session: SessionDep, post_id: int, post: PostUpdate) -> Post:
+    result = session.execute(select(Post).where(Post.id == post_id))
+    db_post = result.scalars().first()
+    if not db_post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
+
+    post_data = post.model_dump(exclude_unset=True)
+    for field, value in post_data.items():
+        setattr(db_post, field, value)
+
+    session.commit()
+    session.refresh(db_post)
+
+    return db_post
+
+
+# @app.patch("/api/posts/{post_id}", tags=["posts"], response_model=PostPublic)
+# def update_post(*, session: SessionDep, post_id: int, post: PostUpdate) -> Post:
+#     result = session.execute(select(Post).where(Post.id == post_id))
+#     db_post = result.scalars().first()
+#     if not db_post:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+#         )
+
+#     if post.
+
+#     post_data = post.model_dump(exclude_unset=True)
+#     for key, value in post_data.items():
+#         setattr(db_post, key, value)
+
+#     session.add(db_post)
+#     session.commit()
+#     session.refresh(db_post)
+
+#     return db_post
