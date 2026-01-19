@@ -21,6 +21,7 @@ from models import (
     UserCreate,
     UserPublic,
     UserPublicWithPosts,
+    UserUpdate,
 )
 
 templates = Jinja2Templates(directory="templates")
@@ -202,6 +203,41 @@ def read_user_posts(*, session: SessionDep, user_id: int) -> User:
         )
 
     return user
+
+
+@app.patch("/api/users/{user_id}", tags=["users"], response_model=UserPublic)
+def update_user(*, session: SessionDep, user_id: int, user: UserUpdate) -> User:
+    result = session.execute(select(User).where(User.id == user_id))
+    db_user = result.scalars().first()
+    if not db_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    if user.username  and user.username != db_user.username:
+        result = session.execute(select(User).where(User.username == user.username))
+        existing_user = result.scalars().first()
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Username already exists"
+            )
+
+    if user.email  and user.email != db_user.email:
+        result = session.execute(select(User).where(User.email == user.email))
+        existing_user = result.scalars().first()
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Email already exists"
+            )
+
+    user_data = user.model_dump(exclude_unset=True)
+    for field, value in user_data.items():
+        setattr(db_user, field, value)
+
+    session.commit()
+    session.refresh(db_user)
+
+    return db_user
 
 
 @app.post(
