@@ -158,6 +158,7 @@ def create_user(*, session: SessionDep, user: UserCreate) -> User:
         )
 
     new_user = User(**user.model_dump())
+
     session.add(new_user)
     session.commit()
     session.refresh(new_user)
@@ -192,6 +193,7 @@ def read_user_posts(*, session: SessionDep, user_id: int) -> User:
 @app.post("/api/posts", status_code=status.HTTP_201_CREATED, response_model=PostPublic)
 def create_post(*, session: SessionDep, post: PostCreate) -> Post:
     new_post = Post(**post.model_dump(), date_posted=datetime.now(tz=UTC))
+
     session.add(new_post)
     session.commit()
     session.refresh(new_post)
