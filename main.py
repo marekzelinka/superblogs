@@ -214,7 +214,7 @@ def update_user(*, session: SessionDep, user_id: int, user: UserUpdate) -> User:
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
-    if user.username  and user.username != db_user.username:
+    if user.username and user.username != db_user.username:
         result = session.execute(select(User).where(User.username == user.username))
         existing_user = result.scalars().first()
         if existing_user:
@@ -222,7 +222,7 @@ def update_user(*, session: SessionDep, user_id: int, user: UserUpdate) -> User:
                 status_code=status.HTTP_404_NOT_FOUND, detail="Username already exists"
             )
 
-    if user.email  and user.email != db_user.email:
+    if user.email and user.email != db_user.email:
         result = session.execute(select(User).where(User.email == user.email))
         existing_user = result.scalars().first()
         if existing_user:
@@ -238,6 +238,21 @@ def update_user(*, session: SessionDep, user_id: int, user: UserUpdate) -> User:
     session.refresh(db_user)
 
     return db_user
+
+
+@app.delete(
+    "/api/users/{user_id}", tags=["users"], status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_user(*, session: SessionDep, user_id: int) -> None:
+    result = session.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    session.delete(user)
+    session.commit()
 
 
 @app.post(
