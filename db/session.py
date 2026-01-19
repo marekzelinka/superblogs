@@ -1,19 +1,17 @@
 from typing import Final
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
-SQLALCHEMY_DATABASE_URL: Final[str] = "sqlite:///./blog.db"
+SQLALCHEMY_DATABASE_URL: Final[str] = "sqlite+aiosqlite:///./blog.db"
 
-engine = create_engine(
+engine = create_async_engine(
     SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}, echo=True
 )
-SessionLocal = sessionmaker(bind=engine, autoflush=False)
+SessionLocal = async_sessionmaker(
+    bind=engine, class_=AsyncSession, expire_on_commit=False
+)
 
 
 class Base(DeclarativeBase):
     pass
-
-
-def create_db_and_tables() -> None:
-    Base.metadata.create_all(bind=engine)

@@ -1,15 +1,15 @@
-from collections.abc import Generator
+from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.session import SessionLocal
 
 
-def get_session() -> Generator[Session]:
-    with SessionLocal() as session:
+async def get_session() -> AsyncGenerator[AsyncSession]:
+    async with SessionLocal() as session:
         yield session
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
