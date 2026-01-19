@@ -285,23 +285,16 @@ def update_post(*, session: SessionDep, post_id: int, post: PostUpdate) -> Post:
     return db_post
 
 
-# @app.patch("/api/posts/{post_id}", tags=["posts"], response_model=PostPublic)
-# def update_post(*, session: SessionDep, post_id: int, post: PostUpdate) -> Post:
-#     result = session.execute(select(Post).where(Post.id == post_id))
-#     db_post = result.scalars().first()
-#     if not db_post:
-#         raise HTTPException(
-#             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
-#         )
+@app.delete(
+    "/api/posts/{post_id}", tags=["posts"], status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_post(*, session: SessionDep, post_id: int) -> None:
+    result = session.execute(select(Post).where(Post.id == post_id))
+    post = result.scalars().first()
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
 
-#     if post.
-
-#     post_data = post.model_dump(exclude_unset=True)
-#     for key, value in post_data.items():
-#         setattr(db_post, key, value)
-
-#     session.add(db_post)
-#     session.commit()
-#     session.refresh(db_post)
-
-#     return db_post
+    session.delete(post)
+    session.commit()
