@@ -8,7 +8,7 @@ from db.schema import Post, User
 from deps import SessionDep
 from models import PostPublicWithAuthor, UserCreate, UserPublic, UserUpdate
 
-router = APIRouter()
+router = APIRouter(prefix="/api/users", tags=["users"])
 
 
 @router.post(

@@ -13,7 +13,7 @@ from models import (
     PostUpdate,
 )
 
-router = APIRouter()
+router = APIRouter(prefix="/api/posts", tags=["posts"])
 
 
 @router.post(
