@@ -18,15 +18,15 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 )
 async def create_user(*, session: SessionDep, user: UserCreate) -> User:
     result = await session.execute(select(User).where(User.username == user.username))
-    existing_user = result.scalars().first()
-    if existing_user:
+    duplicate_username_user = result.scalars().first()
+    if duplicate_username_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Username already exists"
         )
 
     result = await session.execute(select(User).where(User.email == user.email))
-    existing_user_email = result.scalars().first()
-    if existing_user_email:
+    duplicate_email_user = result.scalars().first()
+    if duplicate_email_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Email already exists"
         )

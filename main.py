@@ -21,20 +21,14 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # Create database on startup
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
     yield
+
     # Cleanup on shutdown
     await engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)
-
-app.mount("/static", StaticFiles(directory="static"), name="static")
-app.mount("/media", StaticFiles(directory="media"), name="media")
-
-app.include_router(users.router)
-app.include_router(posts.router)
-
-app.include_router(pages_router, include_in_schema=False)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -78,3 +72,12 @@ async def validation_exception_handler(
         },
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
     )
+
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/media", StaticFiles(directory="media"), name="media")
+
+app.include_router(users.router)
+app.include_router(posts.router)
+
+app.include_router(pages_router, include_in_schema=False)
