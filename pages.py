@@ -20,7 +20,11 @@ async def home_page(
     request: Request,
     session: SessionDep,
 ) -> HTMLResponse:
-    result = await session.execute(select(Post).options(selectinload(Post.author)))
+    result = await session.execute(
+        select(Post)
+        .options(selectinload(Post.author))
+        .order_by(Post.date_posted.desc())
+    )
     posts = result.scalars().all()
 
     return templates.TemplateResponse(
@@ -62,7 +66,10 @@ async def user_posts_page(
         )
 
     result = await session.execute(
-        select(Post).options(selectinload(Post.author)).where(Post.user_id == user.id)
+        select(Post)
+        .options(selectinload(Post.author))
+        .where(Post.user_id == user.id)
+        .order_by(Post.date_posted.desc())
     )
     posts = result.scalars().all()
 

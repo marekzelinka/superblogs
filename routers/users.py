@@ -65,7 +65,10 @@ async def read_user_posts(*, session: SessionDep, user_id: int) -> Sequence[Post
         )
 
     result = await session.execute(
-        select(Post).options(selectinload(Post.author)).where(Post.user_id == user.id)
+        select(Post)
+        .options(selectinload(Post.author))
+        .where(Post.user_id == user.id)
+        .order_by(Post.date_posted.desc())
     )
     posts = result.scalars().all()
 

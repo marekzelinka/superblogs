@@ -40,7 +40,11 @@ async def create_post(*, session: SessionDep, post: PostCreate) -> Post:
 
 @router.get("/", response_model=list[PostPublicWithAuthor])
 async def read_posts(*, session: SessionDep) -> Sequence[Post]:
-    result = await session.execute(select(Post).options(selectinload(Post.author)))
+    result = await session.execute(
+        select(Post)
+        .options(selectinload(Post.author))
+        .order_by(Post.date_posted.desc())
+    )
     posts = result.scalars().all()
 
     return posts
