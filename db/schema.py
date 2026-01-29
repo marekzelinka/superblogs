@@ -15,6 +15,7 @@ class User(Base):
         String(length=50), nullable=False, unique=True
     )
     email: Mapped[str] = mapped_column(String(length=120), nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(String(length=200), nullable=False)
     image_file: Mapped[str | None] = mapped_column(
         String(200), default=None, nullable=True
     )

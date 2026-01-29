@@ -82,3 +82,23 @@ async def user_posts_page(
             "posts": posts,
         },
     )
+
+
+@router.get("/login")
+async def login_page(*, request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "login.jinja",
+        context={
+            "title": "Login",
+        },
+    )
+
+
+@router.get("/register")
+async def register_page(*, request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "register.jinja",
+        context={"title": "Register"},
+    )
