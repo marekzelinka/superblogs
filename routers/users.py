@@ -135,7 +135,15 @@ async def read_user_posts(*, session: SessionDep, user_id: int) -> Sequence[Post
 
 
 @router.patch("/{user_id}", response_model=UserPrivate)
-async def update_user(*, session: SessionDep, user_id: int, user: UserUpdate) -> User:
+async def update_user(
+    *, session: SessionDep, current_user: CurrentUserDep, user_id: int, user: UserUpdate
+) -> User:
+    if user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to update this user",
+        )
+
     result = await session.execute(select(User).where(User.id == user_id))
     db_user = result.scalars().first()
     if not db_user:
@@ -177,7 +185,15 @@ async def update_user(*, session: SessionDep, user_id: int, user: UserUpdate) ->
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user(*, session: SessionDep, user_id: int) -> None:
+async def delete_user(
+    *, session: SessionDep, current_user: CurrentUserDep, user_id: int
+) -> None:
+    if user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to delete this user",
+        )
+
     result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     if not user:
