@@ -14,4 +14,4 @@ format:
     uv run ruff format
 
 format-templates:
-    uv run djlint templates/* --profile=jinja --format-css --format-js --reformat --quiet
+    uv run djlint templates/* --profile=jinja --reformat --quiet
