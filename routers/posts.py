@@ -5,13 +5,13 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from db.schema import Post, User
 from deps import SessionDep
 from models import (
     PostCreate,
     PostPublicWithAuthor,
     PostUpdate,
 )
+from schema import Post, User
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
 

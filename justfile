@@ -5,7 +5,7 @@ dev:
     uv run uvicorn main:app --reload
 
 typecheck:
-    uv run ty check
+    uv run pyrefly check
 
 lint:
     uv run ruff check --fix
@@ -14,5 +14,4 @@ format:
     uv run ruff format
 
 format-templates:
-    uvx djlint ./templates/*.jinja --reformat --quiet \
-        --profile=jinja --format-css --format-js
+    uv run djlint templates/* --profile=jinja --format-css --format-js --reformat --quiet

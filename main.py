@@ -10,10 +10,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from db.session import Base, engine
 from pages import router as pages_router
 from pages import templates
 from routers import posts, users
+from session import Base, engine
 
 
 @asynccontextmanager

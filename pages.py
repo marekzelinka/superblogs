@@ -4,8 +4,8 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from db.schema import Post, User
 from deps import SessionDep
+from schema import Post, User
 
 templates = Jinja2Templates(directory="templates")
 

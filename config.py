@@ -15,5 +15,4 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
 
 
-settings = Settings()  # ty:ignore[missing-argument]
-"""Settings are loaded from .env file."""
+settings = Settings()  # ty:ignore[missing-argument] - Settings are loaded from .env file.

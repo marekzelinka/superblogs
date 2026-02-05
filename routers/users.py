@@ -7,9 +7,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from auth import create_access_token, hash_password, verify_password
 from config import settings
-from db.schema import Post, User
 from deps import CurrentUserDep, SessionDep
 from models import (
     PostPublicWithAuthor,
@@ -19,6 +17,8 @@ from models import (
     UserPublic,
     UserUpdate,
 )
+from schema import Post, User
+from security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 

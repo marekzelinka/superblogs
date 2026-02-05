@@ -6,9 +6,9 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import verify_access_token
-from db.schema import User
-from db.session import SessionLocal
+from schema import User
+from security import verify_access_token
+from session import SessionLocal
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/token")
 
@@ -37,8 +37,8 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     # Validate user_id is a valid integer
     try:
         user_id = int(user_id)
-    except TypeError, ValueError:
-        raise credentials_exception from None
+    except (TypeError, ValueError) as err:
+        raise credentials_exception from err
 
     results = await session.execute(select(User).where(User.id == user_id))
     user = results.scalars().first()
