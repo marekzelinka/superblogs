@@ -12,7 +12,7 @@ from session import SessionLocal
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/token")
 
-TokenDep = Annotated[str, Depends(oauth2_scheme)]
+type TokenDep = Annotated[str, Depends(oauth2_scheme)]
 
 
 async def get_session() -> AsyncGenerator[AsyncSession]:
@@ -20,7 +20,7 @@ async def get_session() -> AsyncGenerator[AsyncSession]:
         yield session
 
 
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+type SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def get_current_user(session: SessionDep, token: TokenDep) -> User:
@@ -48,4 +48,4 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     return user
 
 
-CurrentUserDep = Annotated[User, Depends(get_current_user)]
+type CurrentUserDep = Annotated[User, Depends(get_current_user)]
