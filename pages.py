@@ -102,3 +102,12 @@ async def register_page(*, request: Request) -> HTMLResponse:
         "register.jinja",
         context={"title": "Register"},
     )
+
+
+@router.get("/account")
+async def account_page(*, request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "account.jinja",
+        context={"title": "Account"},
+    )
