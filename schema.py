@@ -4,21 +4,17 @@ from functools import partial
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from session import Base
+from db import Base
 
 
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    username: Mapped[str] = mapped_column(
-        String(length=50), nullable=False, unique=True
-    )
-    email: Mapped[str] = mapped_column(String(length=120), nullable=False, unique=True)
-    password_hash: Mapped[str] = mapped_column(String(length=200), nullable=False)
-    image_file: Mapped[str | None] = mapped_column(
-        String(200), default=None, nullable=True
-    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(length=50), unique=True)
+    email: Mapped[str] = mapped_column(String(length=120), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(length=200))
+    image_file: Mapped[str | None] = mapped_column(String(length=200))
 
     posts: Mapped[list[Post]] = relationship(
         back_populates="author", cascade="all, delete-orphan"
@@ -36,12 +32,10 @@ class User(Base):
 class Post(Base):
     __tablename__ = "posts"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    title: Mapped[str] = mapped_column(String(length=100), nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id"), nullable=False, index=True
-    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(length=100))
+    content: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     date_posted: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=partial(datetime.now, tz=UTC)
     )

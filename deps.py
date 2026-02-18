@@ -3,12 +3,11 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db import SessionLocal
 from schema import User
 from security import verify_access_token
-from session import SessionLocal
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/token")
 
@@ -40,8 +39,7 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     except (TypeError, ValueError) as err:
         raise credentials_exception from err
 
-    results = await session.execute(select(User).where(User.id == user_id))
-    user = results.scalars().first()
+    user = await session.get(User, user_id)
     if not user:
         raise credentials_exception
 

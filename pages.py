@@ -20,12 +20,12 @@ async def home_page(
     request: Request,
     session: SessionDep,
 ) -> HTMLResponse:
-    result = await session.execute(
+    result = await session.scalars(
         select(Post)
         .options(selectinload(Post.author))
         .order_by(Post.date_posted.desc())
     )
-    posts = result.scalars().all()
+    posts = result.all()
 
     return templates.TemplateResponse(
         request, "home.jinja", context={"page_title": "Home", "posts": posts}
@@ -36,21 +36,18 @@ async def home_page(
 async def post_page(
     *, request: Request, session: SessionDep, post_id: int
 ) -> HTMLResponse:
-    result = await session.execute(
-        select(Post).options(selectinload(Post.author)).where(Post.id == post_id)
-    )
-    post = result.scalars().first()
+    post = await session.get(Post, post_id, options=[selectinload(Post.author)])
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
 
-    title = post.title[:50]
+    page_title = post.title[:50]
 
     return templates.TemplateResponse(
         request,
         "post.jinja",
-        context={"page_title": title, "post": post},
+        context={"page_title": page_title, "post": post},
     )
 
 
@@ -58,20 +55,19 @@ async def post_page(
 async def user_posts_page(
     *, request: Request, session: SessionDep, user_id: int
 ) -> HTMLResponse:
-    result = await session.execute(select(User).where(User.id == user_id))
-    user = result.scalars().first()
+    user = await session.get(User, user_id)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
-    result = await session.execute(
+    result = await session.scalars(
         select(Post)
         .options(selectinload(Post.author))
         .where(Post.user_id == user.id)
         .order_by(Post.date_posted.desc())
     )
-    posts = result.scalars().all()
+    posts = result.all()
 
     return templates.TemplateResponse(
         request,

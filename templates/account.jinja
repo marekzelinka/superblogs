@@ -165,7 +165,7 @@
             const userData = Object.fromEntries(formData.entries());
 
             try {
-                const response = await fetch(`/api/users/${currentUserId}`, {
+                const response = await fetch(`/api/users/me`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -223,7 +223,7 @@
             }
 
             try {
-                const response = await fetch(`/api/users/${currentUserId}`, {
+                const response = await fetch(`/api/users/me`, {
                     method: 'DELETE',
                     headers: {
                         'Authorization': `Bearer ${token}`,

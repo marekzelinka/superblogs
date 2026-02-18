@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/posts", tags=["posts"])
 
 
 @router.post(
-    "/",
+    "",
     status_code=status.HTTP_201_CREATED,
     response_model=PostPublicWithAuthor,
 )
@@ -29,30 +29,28 @@ async def create_post(
     )
 
     session.add(db_post)
+
     await session.commit()
     await session.refresh(db_post, attribute_names=["author"])
 
     return db_post
 
 
-@router.get("/", response_model=list[PostPublicWithAuthor])
+@router.get("", response_model=list[PostPublicWithAuthor])
 async def read_posts(*, session: SessionDep) -> Sequence[Post]:
-    result = await session.execute(
+    result = await session.scalars(
         select(Post)
         .options(selectinload(Post.author))
         .order_by(Post.date_posted.desc())
     )
-    posts = result.scalars().all()
+    posts = result.all()
 
     return posts
 
 
 @router.get("/{post_id}", response_model=PostPublicWithAuthor)
 async def read_post(*, session: SessionDep, post_id: int) -> Post:
-    result = await session.execute(
-        select(Post).options(selectinload(Post.author)).where(Post.id == post_id)
-    )
-    post = result.scalars().first()
+    post = await session.get(Post, post_id, options=[selectinload(Post.author)])
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
@@ -65,8 +63,7 @@ async def read_post(*, session: SessionDep, post_id: int) -> Post:
 async def update_full_post(
     *, session: SessionDep, current_user: CurrentUserDep, post_id: int, post: PostCreate
 ) -> Post:
-    result = await session.execute(select(Post).where(Post.id == post_id))
-    db_post = result.scalars().first()
+    db_post = await session.get(Post, post_id)
     if not db_post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
@@ -92,8 +89,7 @@ async def update_full_post(
 async def update_post(
     *, session: SessionDep, current_user: CurrentUserDep, post_id: int, post: PostUpdate
 ) -> Post:
-    result = await session.execute(select(Post).where(Post.id == post_id))
-    db_post = result.scalars().first()
+    db_post = await session.get(Post, post_id)
     if not db_post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
@@ -119,14 +115,13 @@ async def update_post(
 async def delete_post(
     *, session: SessionDep, current_user: CurrentUserDep, post_id: int
 ) -> None:
-    result = await session.execute(select(Post).where(Post.id == post_id))
-    post = result.scalars().first()
+    post = await session.get(Post, post_id)
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
 
-    if post.user_id != current_user.id:
+    if current_user.id != post.user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to delete this post",
