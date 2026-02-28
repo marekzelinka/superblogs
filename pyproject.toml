@@ -48,6 +48,12 @@ select = [
     "ASYNC",    # flake8-async (crucial for FastAPI/Async SQLAlchemy)
 ]
 
+[tool.djlint]
+profile="jinja"
+files=["templates/*.jinja"]
+format_css=true
+format_js=true
+
 [dependency-groups]
 dev = [
     "pyrefly>=0.51.0",
