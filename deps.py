@@ -2,14 +2,11 @@ from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db import SessionLocal
 from schema import User
-from security import verify_access_token
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/token")
+from security import oauth2_scheme, verify_access_token
 
 TokenDep = Annotated[str, Depends(oauth2_scheme)]
 
