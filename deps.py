@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db import SessionLocal
+from db import async_session
 from schema import User
 from security import oauth2_scheme, verify_access_token
 
@@ -12,7 +12,7 @@ TokenDep = Annotated[str, Depends(oauth2_scheme)]
 
 
 async def get_session() -> AsyncGenerator[AsyncSession]:
-    async with SessionLocal() as session:
+    async with async_session() as session:
         yield session
 
 
