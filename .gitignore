@@ -13,3 +13,5 @@ wheels/
 .env
 blog.db
 blog.db-journal
+media/profile_pics/*
+!media/profile_pics/corey.png
