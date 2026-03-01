@@ -2,8 +2,17 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    UploadFile,
+    status,
+)
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm
+from PIL import UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
@@ -17,6 +26,7 @@ from models import (
     UserPublic,
     UserUpdate,
 )
+from profile_pics import delete_profile_image, process_profile_image
 from schema import Post, User
 from security import create_access_token, hash_password, verify_password
 
@@ -164,6 +174,50 @@ async def update_user(
 
     await session.commit()
     await session.refresh(current_user)
+
+    return current_user
+
+
+@router.patch("/me/picture", response_model=UserPrivate)
+async def upload_user_profile_picture(
+    *,
+    background_tasks: BackgroundTasks,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+    file: UploadFile,
+) -> User:
+    content = await file.read()
+
+    if len(content) > config.max_upload_size_in_bytes:
+        max_upload_size_in_mb = config.max_upload_size_in_bytes // (1024 * 1024)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File too large. Maximum size is {max_upload_size_in_mb}MB",
+        )
+
+    try:
+        new_filename = await run_in_threadpool(process_profile_image, content)
+    except UnidentifiedImageError as err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Invalid image file. "
+                "Please upload a valid image (JPEG, PNG, GIF, WebP)",
+            ),
+        ) from err
+
+    # Save the filename of the user's current image to delete it later
+    old_filename = current_user.image_file
+
+    current_user.image_file = new_filename
+
+    await session.commit()
+    await session.refresh(current_user)
+
+    # **Only** delete the old image file after we successfuly update the databaes with
+    # the new image file.
+    if old_filename:
+        background_tasks.add_task(delete_profile_image, old_filename)
 
     return current_user
 

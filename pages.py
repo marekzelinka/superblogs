@@ -20,15 +20,14 @@ async def home_page(
     request: Request,
     session: SessionDep,
 ) -> HTMLResponse:
-    result = await session.scalars(
+    posts = await session.scalars(
         select(Post)
         .options(selectinload(Post.author))
         .order_by(Post.date_posted.desc())
     )
-    posts = result.all()
 
     return templates.TemplateResponse(
-        request, "home.jinja", context={"page_title": "Home", "posts": posts}
+        request, "home.jinja", context={"page_title": "Home", "posts": posts.all()}
     )
 
 
@@ -42,12 +41,10 @@ async def post_page(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
 
-    page_title = post.title[:50]
-
     return templates.TemplateResponse(
         request,
         "post.jinja",
-        context={"page_title": page_title, "post": post},
+        context={"page_title": post.title[:50], "post": post},
     )
 
 
@@ -61,13 +58,12 @@ async def user_posts_page(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
-    result = await session.scalars(
+    posts = await session.scalars(
         select(Post)
         .options(selectinload(Post.author))
         .where(Post.user_id == user.id)
         .order_by(Post.date_posted.desc())
     )
-    posts = result.all()
 
     return templates.TemplateResponse(
         request,
@@ -75,7 +71,7 @@ async def user_posts_page(
         context={
             "page_title": f"{user.username}'s Posts",
             "user": user,
-            "posts": posts,
+            "posts": posts.all(),
         },
     )
 
@@ -83,27 +79,19 @@ async def user_posts_page(
 @router.get("/login")
 async def login_page(*, request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
-        request,
-        "login.jinja",
-        context={
-            "title": "Login",
-        },
+        request, "login.jinja", context={"title": "Login"}
     )
 
 
 @router.get("/register")
 async def register_page(*, request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
-        request,
-        "register.jinja",
-        context={"title": "Register"},
+        request, "register.jinja", context={"title": "Register"}
     )
 
 
 @router.get("/account")
 async def account_page(*, request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
-        request,
-        "account.jinja",
-        context={"title": "Account"},
+        request, "account.jinja", context={"title": "Account"}
     )
