@@ -223,9 +223,20 @@ async def upload_user_profile_picture(
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user(*, session: SessionDep, current_user: CurrentUserDep) -> None:
+async def delete_user(
+    *,
+    background_tasks: BackgroundTasks,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> None:
+    old_filename = current_user.image_file
+
     await session.delete(current_user)
     await session.commit()
+
+    # Delete user profile picture after user deletion is successful
+    if old_filename:
+        background_tasks.add_task(delete_profile_image, old_filename)
 
 
 @router.delete("/me/picture", response_model=UserPrivate)
