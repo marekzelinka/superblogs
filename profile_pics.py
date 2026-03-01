@@ -10,8 +10,9 @@ PROFILE_PICS_DIR = Path("media/profile_pics")
 def process_profile_image(content: bytes) -> str:
     """Returns the filename of the processed and saved file."""
     with Image.open(BytesIO(content)) as original:
-        # Remove orientation data from the image
-        img = ImageOps.exif_transpose(original)
+        img = ImageOps.exif_transpose(
+            original
+        )  # Remove orientation data from the image
         img = ImageOps.fit(img, size=(300, 300), method=Image.Resampling.LANCZOS)
 
         # Convert to RGB format if the iaage includes transparency
