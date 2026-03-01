@@ -226,3 +226,27 @@ async def upload_user_profile_picture(
 async def delete_user(*, session: SessionDep, current_user: CurrentUserDep) -> None:
     await session.delete(current_user)
     await session.commit()
+
+
+@router.delete("/me/picture", response_model=UserPrivate)
+async def delete_user_picture(
+    *,
+    background_tasks: BackgroundTasks,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> User:
+    old_filename = current_user.image_file
+    if old_filename is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No profile picture to delete",
+        )
+
+    current_user.image_file = None
+
+    await session.commit()
+    await session.refresh(current_user)
+
+    background_tasks.add_task(delete_profile_image, old_filename)
+
+    return current_user
