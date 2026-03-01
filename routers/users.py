@@ -169,8 +169,6 @@ async def update_user(
         current_user.username = user.username
     if user.email is not None:
         current_user.email = user.email.lower()
-    if user.image_file is not None:
-        current_user.image_file = user.image_file
 
     await session.commit()
     await session.refresh(current_user)
@@ -234,7 +232,7 @@ async def delete_user(
     await session.delete(current_user)
     await session.commit()
 
-    # Delete user profile picture after user deletion is successful
+    # Delete user profile picture if it exists, after we successfully delete user
     if old_filename:
         background_tasks.add_task(delete_profile_image, old_filename)
 
