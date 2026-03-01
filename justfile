@@ -14,4 +14,4 @@ format:
     uv run ruff format
 
 format-templates:
-    uv run djlint . --reformat
+    uv run djlint templates/* --reformat
