@@ -206,7 +206,6 @@ async def upload_user_profile_picture(
             ),
         ) from err
 
-    # Save the filename of the user's current image to delete it later
     old_filename = current_user.image_file
 
     current_user.image_file = new_filename
@@ -214,8 +213,9 @@ async def upload_user_profile_picture(
     await session.commit()
     await session.refresh(current_user)
 
-    # **Only** delete the old image file after we successfuly update the databaes with
-    # the new image file.
+    # **Only** delete the old profile picture after we successfuly commit the update to
+    # the database with the new profile picture. If the database commit fails, and we
+    # delete the old profile picture before, we could end up with a broken url.
     if old_filename:
         background_tasks.add_task(delete_profile_image, old_filename)
 
