@@ -31,13 +31,12 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
         )
 
     to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(
+
+    return jwt.encode(
         to_encode,
         config.secret_key.get_secret_value(),
         algorithm=config.algorithm,
     )
-
-    return encoded_jwt
 
 
 def verify_access_token(token: str) -> str | None:

@@ -129,15 +129,14 @@ async def read_user_posts(*, session: SessionDep, user_id: int) -> Sequence[Post
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
-    result = await session.scalars(
+    posts = await session.scalars(
         select(Post)
         .options(selectinload(Post.author))
         .where(Post.user_id == user_id)
         .order_by(Post.date_posted.desc())
     )
-    posts = result.all()
 
-    return posts
+    return posts.all()
 
 
 @router.patch("/me", response_model=UserPrivate)
